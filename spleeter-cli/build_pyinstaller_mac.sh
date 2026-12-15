@@ -107,20 +107,24 @@ rm -rf "${PYINSTALLER_BUILD_DIR}"
 mkdir -p "${DIST_DIR}" "${PYINSTALLER_WORK_DIR}" "${PYINSTALLER_SPEC_DIR}"
 
 echo "[INFO] Building spleeter-cli with PyInstaller..."
-if ! "${SPLEETER_PYTHON}" -m PyInstaller \
-  --noconfirm \
-  --clean \
-  --distpath "${DIST_DIR}" \
-  --workpath "${PYINSTALLER_WORK_DIR}" \
-  --specpath "${PYINSTALLER_SPEC_DIR}" \
-  --name "spleeter-cli" \
-  --paths "${CLI_DIR}" \
-  --collect-all "spleeter" \
-  --collect-all "tensorflow" \
-  --collect-all "scipy" \
-  --collect-all "imageio_ffmpeg" \
-  --add-data "${CLI_DIR}/models:models" \
-  "${CLI_DIR}/main.py"; then
+PYINSTALLER_ARGS=(
+  --noconfirm
+  --clean
+  --distpath "${DIST_DIR}"
+  --workpath "${PYINSTALLER_WORK_DIR}"
+  --specpath "${PYINSTALLER_SPEC_DIR}"
+  --name "spleeter-cli"
+  --paths "${CLI_DIR}"
+  --collect-all "spleeter"
+  --collect-all "tensorflow"
+  --collect-all "scipy"
+  --collect-all "imageio_ffmpeg"
+  --add-data "${CLI_DIR}/models:models"
+)
+if [[ -n "${MACOS_SIGN_IDENTITY:-}" ]]; then
+  PYINSTALLER_ARGS+=(--codesign-identity "${MACOS_SIGN_IDENTITY}")
+fi
+if ! "${SPLEETER_PYTHON}" -m PyInstaller "${PYINSTALLER_ARGS[@]}" "${CLI_DIR}/main.py"; then
   echo "[ERROR] PyInstaller build failed for spleeter-cli."
   exit 1
 fi

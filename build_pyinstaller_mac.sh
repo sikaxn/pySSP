@@ -10,6 +10,12 @@ SPLEETER_CLI_EXE="${SPLEETER_CLI_DIR}/spleeter-cli"
 SPLEETER_CLI_STASH="${ROOT_DIR}/.build_meta/spleeter-cli-stash"
 APP_VERSION="0.0.0"
 APP_BUILD_ID=""
+PYINSTALLER_ARGS=(--noconfirm --clean --windowed --name pySSP)
+SIGN_ARGS=(--force --sign -)
+if [[ -n "${MACOS_SIGN_IDENTITY:-}" ]]; then
+  PYINSTALLER_ARGS+=(--codesign-identity "${MACOS_SIGN_IDENTITY}")
+  SIGN_ARGS=(--force --sign "${MACOS_SIGN_IDENTITY}" --options runtime --timestamp)
+fi
 export PIPENV_IGNORE_VIRTUALENVS=1
 export PIPENV_VENV_IN_PROJECT=1
 cd "${ROOT_DIR}"
@@ -87,6 +93,15 @@ if [[ ! -x "${SPLEETER_CLI_EXE}" ]]; then
   esac
 fi
 
+if [[ -n "${MACOS_SIGN_IDENTITY:-}" && -x "${SPLEETER_CLI_EXE}" ]]; then
+  developer_id_requirement='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
+  if ! codesign --verify --strict -R="${developer_id_requirement}" "${SPLEETER_CLI_EXE}"; then
+    echo "[INFO] Rebuilding spleeter-cli with the Developer ID identity..."
+    "${ROOT_DIR}/spleeter-cli/build_pyinstaller_mac.sh"
+    codesign --verify --strict -R="${developer_id_requirement}" "${SPLEETER_CLI_EXE}"
+  fi
+fi
+
 echo "[INFO] Cleaning previous PyInstaller output..."
 rm -rf build
 rm -rf "${SPLEETER_CLI_STASH}"
@@ -116,7 +131,6 @@ if [[ ! -f "docs/build/html/index.html" ]]; then
   exit 1
 fi
 
-ICON_ARG=()
 if [[ -f "pyssp/assets/app_icon.png" ]] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
   TMP_ICONSET="$(mktemp -d)/pyssp.iconset"
   mkdir -p "${TMP_ICONSET}"
@@ -135,16 +149,12 @@ if [[ -f "pyssp/assets/app_icon.png" ]] && command -v sips >/dev/null 2>&1 && co
   ICON_PATH="${ROOT_DIR}/build/app_icon.icns"
   mkdir -p "${ROOT_DIR}/build"
   iconutil -c icns "${TMP_ICONSET}" -o "${ICON_PATH}"
-  ICON_ARG=(--icon "${ICON_PATH}")
+  PYINSTALLER_ARGS+=(--icon "${ICON_PATH}")
 fi
 
 echo "[INFO] Building app (no terminal) with PyInstaller..."
 if ! run_pipenv run pyinstaller \
-  --noconfirm \
-  --clean \
-  --windowed \
-  --name pySSP \
-  "${ICON_ARG[@]}" \
+  "${PYINSTALLER_ARGS[@]}" \
   --collect-all "pedalboard" \
   --collect-all "pedalboard_native" \
   --collect-data "imageio_ffmpeg" \
@@ -156,38 +166,46 @@ if ! run_pipenv run pyinstaller \
   exit 1
 fi
 
-APP_BIN="${ROOT_DIR}/dist/pySSP.app/Contents/MacOS/pySSP"
-if [[ -x "${APP_BIN}" ]]; then
-  if [[ -d "${ROOT_DIR}/dist/pySSP" ]]; then
-    echo "[INFO] Removing redundant onedir output (dist/pySSP)..."
-    rm -rf "${ROOT_DIR}/dist/pySSP"
-  fi
+APP_BUNDLE="${ROOT_DIR}/dist/pySSP.app"
+APP_BIN="${APP_BUNDLE}/Contents/MacOS/pySSP"
+if [[ ! -x "${APP_BIN}" ]]; then
+  echo "[ERROR] Missing app executable: ${APP_BIN}"
+  exit 1
+fi
 
-  if [[ -x "${SPLEETER_CLI_EXE}" ]]; then
-    echo "[INFO] Bundling prebuilt spleeter-cli payload..."
-    APP_TOOLS_DIR="${ROOT_DIR}/dist/pySSP.app/Contents/MacOS/tools"
-    rm -rf "${APP_TOOLS_DIR}/spleeter-cli"
-    mkdir -p "${APP_TOOLS_DIR}"
-    cp -R "${SPLEETER_CLI_DIR}" "${APP_TOOLS_DIR}/spleeter-cli"
-  else
-    echo "[WARN] Bundled spleeter-cli not found at:"
-    echo "[WARN]   ${SPLEETER_CLI_EXE}"
-    echo "[WARN] Vocal removal will require building spleeter-cli separately."
-  fi
+if [[ -d "${ROOT_DIR}/dist/pySSP" ]]; then
+  echo "[INFO] Removing redundant onedir output (dist/pySSP)..."
+  rm -rf "${ROOT_DIR}/dist/pySSP"
+fi
 
-  create_wrapper_app() {
-    local app_name="$1"
-    local run_arg="$2"
-    local bundle_id="$3"
-    local launch_mode="${4:-direct}"
-    local wrapper_app="${ROOT_DIR}/dist/${app_name}.app"
-    local wrapper_exec="${wrapper_app}/Contents/MacOS/${app_name}"
-    local wrapper_icon="${wrapper_app}/Contents/Resources/app_icon.icns"
-    local main_icon="${ROOT_DIR}/dist/pySSP.app/Contents/Resources/app_icon.icns"
+if [[ -x "${SPLEETER_CLI_EXE}" ]]; then
+  echo "[INFO] Bundling prebuilt spleeter-cli payload..."
+  # Keep the frozen helper and its resources together and preserve its runtime lookup path.
+  APP_TOOLS_DIR="${APP_BUNDLE}/Contents/Resources/tools"
+  mkdir -p "${APP_TOOLS_DIR}"
+  cp -R "${SPLEETER_CLI_DIR}" "${APP_TOOLS_DIR}/spleeter-cli"
+  # Disk image creation can consume AppleDouble sidecars, so exclude them from the signed payload.
+  find "${APP_TOOLS_DIR}/spleeter-cli" -type f -name '._*' -delete
+  ln -s ../Resources/tools "${APP_BUNDLE}/Contents/MacOS/tools"
+  codesign "${SIGN_ARGS[@]}" "${APP_BUNDLE}"
+else
+  echo "[WARN] Vocal removal will require building spleeter-cli separately."
+fi
+codesign --verify --deep --strict "${APP_BUNDLE}"
 
-    mkdir -p "${wrapper_app}/Contents/MacOS" "${wrapper_app}/Contents/Resources"
+create_wrapper_app() {
+  local app_name="$1"
+  local run_arg="$2"
+  local bundle_id="$3"
+  local launch_mode="${4:-direct}"
+  local wrapper_app="${ROOT_DIR}/dist/${app_name}.app"
+  local wrapper_exec="${wrapper_app}/Contents/MacOS/${app_name}"
+  local wrapper_icon="${wrapper_app}/Contents/Resources/app_icon.icns"
+  local main_icon="${APP_BUNDLE}/Contents/Resources/app_icon.icns"
 
-    cat > "${wrapper_app}/Contents/Info.plist" <<EOF
+  mkdir -p "${wrapper_app}/Contents/MacOS" "${wrapper_app}/Contents/Resources"
+
+  cat > "${wrapper_app}/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -214,7 +232,7 @@ if [[ -x "${APP_BIN}" ]]; then
 </plist>
 EOF
 
-    cat > "${wrapper_exec}" <<EOF
+  cat > "${wrapper_exec}" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -254,19 +272,20 @@ fi
 exec "\${MAIN_BIN}" ${run_arg}
 EOF
 
-    chmod +x "${wrapper_exec}"
-    if [[ -f "${main_icon}" ]]; then
-      cp "${main_icon}" "${wrapper_icon}"
-      /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string app_icon.icns" "${wrapper_app}/Contents/Info.plist" >/dev/null 2>&1 || true
-    fi
-  }
+  chmod +x "${wrapper_exec}"
+  if [[ -f "${main_icon}" ]]; then
+    cp "${main_icon}" "${wrapper_icon}"
+    /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string app_icon.icns" "${wrapper_app}/Contents/Info.plist" >/dev/null 2>&1 || true
+  fi
+  codesign "${SIGN_ARGS[@]}" "${wrapper_app}"
+  codesign --verify --deep --strict "${wrapper_app}"
+}
 
-  echo "[INFO] Adding cleanstart launcher app..."
-  create_wrapper_app "pySSP_cleanstart" "--cleanstart" "com.pyssp.cleanstart" "direct"
+echo "[INFO] Adding cleanstart launcher app..."
+create_wrapper_app "pySSP_cleanstart" "--cleanstart" "com.pyssp.cleanstart" "direct"
 
-  echo "[INFO] Adding debug launcher app..."
-  create_wrapper_app "pySSP_debug" "-debug" "com.pyssp.debug" "terminal"
-fi
+echo "[INFO] Adding debug launcher app..."
+create_wrapper_app "pySSP_debug" "-debug" "com.pyssp.debug" "terminal"
 
 echo
 echo "[SUCCESS] Build complete:"

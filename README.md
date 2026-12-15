@@ -181,10 +181,20 @@ This script:
 - Packages `pySSP.app`, `pySSP_cleanstart.app`, and `pySSP_debug.app`
 - Places them in a `pyssp/` folder inside the DMG
 - Uses `logo.png` as the DMG background
-- Adds `INSTALL.txt` with drag-to-Applications instructions
+- Adds `INSTALL.txt` with instructions to copy the `pyssp` folder into Applications
 
-Output:
-- `dist/pySSP-macOS.dmg`
+The output is `dist/pySSP-macOS-<version>.dmg`. The default build is for local testing.
+
+For a GitHub release, use a Developer ID Application signing identity and an Apple `notarytool` Keychain profile.
+
+```bash
+export MACOS_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
+export MACOS_NOTARY_PROFILE="your-notarytool-profile"
+./build_pyinstaller_mac.sh
+./build_dmg_mac.sh
+```
+
+The DMG script verifies the app signatures before packaging and staples the notarization ticket before moving the release image into `dist`.
 
 ## License
 

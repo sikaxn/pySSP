@@ -6,6 +6,7 @@ DIST_DIR="${ROOT_DIR}/dist"
 BUILD_DIR="${ROOT_DIR}/build/dmg"
 STAGE_DIR="${BUILD_DIR}/staging"
 TMP_DMG="${BUILD_DIR}/pySSP-temp.dmg"
+FINAL_DMG="${BUILD_DIR}/pySSP-final.dmg"
 LAYOUT_TEMPLATE="${ROOT_DIR}/packaging/macos/dmg-layout.DS_Store"
 APP_VERSION="0.0.0"
 OUT_DMG=""
@@ -15,6 +16,17 @@ ABOUT_SRC=""
 ABOUT_RENDERED="${BUILD_DIR}/about.rendered.md"
 LICENSE_SRC=""
 SLA_XML="${BUILD_DIR}/sla.xml"
+MACOS_SIGN_IDENTITY="${MACOS_SIGN_IDENTITY:-}"
+MACOS_NOTARY_PROFILE="${MACOS_NOTARY_PROFILE:-}"
+VERIFY_ARGS=(--verify --deep --strict)
+
+if [[ -n "${MACOS_SIGN_IDENTITY}" || -n "${MACOS_NOTARY_PROFILE}" ]]; then
+  if [[ -z "${MACOS_SIGN_IDENTITY}" || -z "${MACOS_NOTARY_PROFILE}" ]]; then
+    echo "[ERROR] Set both MACOS_SIGN_IDENTITY and MACOS_NOTARY_PROFILE for a release DMG."
+    exit 1
+  fi
+  VERIFY_ARGS+=(-R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
+fi
 
 required_apps=(
   "pySSP.app"
@@ -22,11 +34,22 @@ required_apps=(
   "pySSP_debug.app"
 )
 
+verify_app_signature() {
+  if ! codesign "${VERIFY_ARGS[@]}" "$1"; then
+    echo "[ERROR] Invalid app signature: $1"
+    return 1
+  fi
+}
+
 echo "[INFO] Validating required files..."
 for app in "${required_apps[@]}"; do
   if [[ ! -d "${DIST_DIR}/${app}" ]]; then
     echo "[ERROR] Missing app bundle: ${DIST_DIR}/${app}"
     echo "[INFO] Build apps first with: ./build_pyinstaller_mac.sh"
+    exit 1
+  fi
+  if ! verify_app_signature "${DIST_DIR}/${app}"; then
+    echo "[INFO] Rebuild the apps with ./build_pyinstaller_mac.sh before packaging."
     exit 1
   fi
 done
@@ -98,8 +121,8 @@ cat > "${STAGE_DIR}/INSTALL.txt" <<'EOF'
 pySSP macOS install
 ===================
 
-1. Open the "pyssp" folder.
-2. Drag the app(s) you want into Applications.
+1. Drag the "pyssp" folder into Applications.
+2. Open pySSP.app from the copied folder.
 
 Included apps:
 - pySSP.app
@@ -111,10 +134,7 @@ Also included:
 - license.md
 EOF
 
-if [[ -f "${OUT_DMG}" ]]; then
-  rm -f "${OUT_DMG}"
-fi
-rm -f "${TMP_DMG}"
+rm -f "${TMP_DMG}" "${FINAL_DMG}"
 
 size_kb="$(du -sk "${STAGE_DIR}" | awk '{print $1}')"
 dmg_size_kb="$((size_kb + 200000))"
@@ -131,10 +151,15 @@ hdiutil create \
 echo "[INFO] Mounting DMG for Finder layout..."
 attach_out="$(hdiutil attach -readwrite -noverify -noautoopen "${TMP_DMG}")"
 device="$(echo "${attach_out}" | awk '/^\/dev\// {print $1; exit}')"
-mount_point="/Volumes/${VOL_NAME}"
+mount_point="$(echo "${attach_out}" | awk -F '\t' '/^\/dev\// && $3 ~ /^\// {print $3; exit}')"
 
-if [[ -z "${device}" || ! -d "${mount_point}" ]]; then
+if [[ -z "${device}" ]]; then
   echo "[ERROR] Failed to mount DMG."
+  exit 1
+fi
+trap 'hdiutil detach "${device}" >/dev/null 2>&1 || true' EXIT
+if [[ ! -d "${mount_point}" ]]; then
+  echo "[ERROR] Failed to find the mounted DMG volume."
   exit 1
 fi
 
@@ -179,14 +204,19 @@ done
 
 if [[ ! -s "${ds_store_path}" ]]; then
   echo "[ERROR] Finder did not persist DMG layout metadata to ${ds_store_path}."
-  hdiutil detach "${device}" >/dev/null || true
   exit 1
 fi
+
+echo "[INFO] Verifying apps on the disk image..."
+for app in "${required_apps[@]}"; do
+  verify_app_signature "${mount_point}/pyssp/${app}"
+done
 
 echo "[INFO] Finalizing DMG..."
 sync
 hdiutil detach "${device}" >/dev/null
-hdiutil convert "${TMP_DMG}" -format UDZO -imagekey zlib-level=9 -o "${OUT_DMG}" >/dev/null
+trap - EXIT
+hdiutil convert "${TMP_DMG}" -format UDZO -imagekey zlib-level=9 -o "${FINAL_DMG}" >/dev/null
 rm -f "${TMP_DMG}"
 
 echo "[INFO] Embedding DMG license agreement resources..."
@@ -286,8 +316,19 @@ out_xml.parent.mkdir(parents=True, exist_ok=True)
 out_xml.write_text(xml, encoding="utf-8")
 PY
 
-hdiutil udifrez -xml "${SLA_XML}" "FIXME_WHY_IS_THIS_ARGUMENT_NEEDED" "${OUT_DMG}" >/dev/null
+hdiutil udifrez -xml "${SLA_XML}" "FIXME_WHY_IS_THIS_ARGUMENT_NEEDED" "${FINAL_DMG}" >/dev/null
 rm -f "${SLA_XML}"
+
+if [[ -n "${MACOS_SIGN_IDENTITY}" ]]; then
+  echo "[INFO] Signing and notarizing the release DMG..."
+  codesign --sign "${MACOS_SIGN_IDENTITY}" --timestamp --identifier com.pyssp.installer "${FINAL_DMG}"
+  xcrun notarytool submit "${FINAL_DMG}" --keychain-profile "${MACOS_NOTARY_PROFILE}" --wait
+  xcrun stapler staple "${FINAL_DMG}"
+  xcrun stapler validate "${FINAL_DMG}"
+else
+  echo "[INFO] This DMG is for local testing. GitHub releases require a signed and notarized DMG."
+fi
+mv -f "${FINAL_DMG}" "${OUT_DMG}"
 
 echo
 echo "[SUCCESS] DMG created:"

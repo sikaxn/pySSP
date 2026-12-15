@@ -1,5 +1,6 @@
 import json
 
+from pyssp.settings_store import load_settings, save_settings
 from pyssp.web_remote import WebRemoteServer
 
 
@@ -381,12 +382,50 @@ def test_lyric_payload_fallback_includes_single_blank_slide():
     assert slides[0]["text"] == "\u200b"
 
 
-def test_external_stage_can_read_pyssp_lyric_status():
-    client = _make_client([])
-    for path in ("/api/health", "/api/v2/controller/live-items", "/api/v2/service/items"):
-        response = client.get(path, headers={"Origin": "http://openlp.example:4316"})
-        assert response.status_code == 200
-        assert response.headers["Access-Control-Allow-Origin"] == "*"
+def test_external_stage_lyric_cors_defaults_off_and_can_be_toggled():
+    server = _make_server([])
+    client = server._app.test_client()
+    headers = {"Origin": "http://openlp.example:4316"}
+    paths = (
+        "/api/health",
+        "/api/v2/controller/live-items",
+        "/stage/api/v2/controller/live-items",
+        "/lyric/api/v2/controller/live-items",
+        "/api/v2/service/items",
+        "/stage/api/v2/service/items",
+        "/lyric/api/v2/service/items",
+    )
+    assert server.allow_lyric_cors is False
+    for enabled in (False, True, False):
+        server.allow_lyric_cors = enabled
+        expected_origin = "*" if enabled else None
+        for path in paths:
+            response = client.get(path, headers=headers)
+            assert response.status_code == 200
+            assert response.headers.get("Access-Control-Allow-Origin") == expected_origin
 
-    response = client.get("/api/query", headers={"Origin": "http://openlp.example:4316"})
-    assert "Access-Control-Allow-Origin" not in response.headers
+
+def test_external_stage_lyric_cors_only_applies_to_allowed_get_requests():
+    server = _make_server([])
+    server.allow_lyric_cors = True
+    client = server._app.test_client()
+    headers = {"Origin": "http://openlp.example:4316"}
+
+    for method, path in (("GET", "/api/query"), ("POST", "/api/health"), ("OPTIONS", "/api/health")):
+        response = client.open(path, method=method, headers=headers)
+        assert "Access-Control-Allow-Origin" not in response.headers
+
+
+def test_web_remote_lyric_cors_setting_round_trip(tmp_path, monkeypatch):
+    settings_path = tmp_path / "settings.ini"
+    settings_path.write_text("[main]\nweb_remote_enabled = 1\n", encoding="utf-8")
+    monkeypatch.setattr("pyssp.settings_store.get_settings_path", lambda: settings_path)
+
+    settings = load_settings()
+    assert settings.web_remote_enabled is True
+    assert settings.web_remote_allow_lyric_cors is False
+
+    for enabled in (True, False):
+        settings.web_remote_allow_lyric_cors = enabled
+        save_settings(settings)
+        assert load_settings().web_remote_allow_lyric_cors is enabled

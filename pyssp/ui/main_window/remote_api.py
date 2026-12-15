@@ -542,6 +542,7 @@ class RemoteApiMixin:
             same_port = int(self._web_remote_server.port) == int(self.web_remote_port)
             same_ws_port = int(self._web_remote_server.ws_port) == int(self.web_remote_ws_port)
             if same_host and same_port and same_ws_port:
+                self._web_remote_server.allow_lyric_cors = self.settings.web_remote_allow_lyric_cors
                 self._update_web_remote_status_label()
                 return
             self._stop_web_remote_service()
@@ -565,6 +566,7 @@ class RemoteApiMixin:
                 host=self.web_remote_host,
                 port=self.web_remote_port,
                 ws_port=self.web_remote_ws_port,
+                allow_lyric_cors=self.settings.web_remote_allow_lyric_cors,
             )
             self._web_remote_server.start()
             self._set_web_remote_warning_banner("")

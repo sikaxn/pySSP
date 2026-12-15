@@ -1804,6 +1804,7 @@ class ActionsInputMixin:
             utility_sound_buttons_follow_playback_controls=self.utility_sound_buttons_follow_playback_controls,
             candidate_error_action=self.candidate_error_action,
             web_remote_enabled=self.web_remote_enabled,
+            web_remote_allow_lyric_cors=self.settings.web_remote_allow_lyric_cors,
             web_remote_port=self.web_remote_port,
             web_remote_url=self._web_remote_open_url(),
             companion_satellite_host=self.companion_satellite_host,
@@ -2147,6 +2148,7 @@ class ActionsInputMixin:
         self._apply_hotkeys()
         self._apply_launchpad_output_state()
         self.web_remote_enabled = dialog.web_remote_enabled_checkbox.isChecked()
+        self.settings.web_remote_allow_lyric_cors = dialog.web_remote_allow_lyric_cors_checkbox.isChecked()
         self.web_remote_port = max(1, min(65534, int(dialog.web_remote_port_spin.value())))
         self.web_remote_ws_port = int(self.web_remote_port) + 1
         self.companion_satellite_host = dialog.selected_companion_satellite_host()

@@ -827,6 +827,7 @@ class StateLogicMixin:
     def _restore_web_remote_defaults(self) -> None:
         d = self._DEFAULTS
         self.web_remote_enabled_checkbox.setChecked(bool(d["web_remote_enabled"]))
+        self.web_remote_allow_lyric_cors_checkbox.setChecked(bool(d["web_remote_allow_lyric_cors"]))
         self.web_remote_port_spin.setValue(int(d["web_remote_port"]))
         self._update_web_remote_page_labels(int(self.web_remote_port_spin.value()))
 

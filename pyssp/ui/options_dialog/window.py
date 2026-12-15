@@ -201,6 +201,7 @@ class OptionsDialog(
         "talk_volume_mode": "percent_of_master",
         "talk_blink_button": False,
         "web_remote_enabled": False,
+        "web_remote_allow_lyric_cors": False,
         "web_remote_port": 5050,
         "web_remote_ws_port": 5051,
         "companion_satellite_host": "127.0.0.1",
@@ -484,6 +485,7 @@ class OptionsDialog(
         utility_sound_buttons_follow_playback_controls: bool,
         candidate_error_action: str,
         web_remote_enabled: bool,
+        web_remote_allow_lyric_cors: bool = False,
         web_remote_port: int,
         web_remote_url: str,
         companion_satellite_host: str,
@@ -1002,6 +1004,7 @@ class OptionsDialog(
             "wireless",
             self._build_web_remote_page(
                 web_remote_enabled=web_remote_enabled,
+                web_remote_allow_lyric_cors=web_remote_allow_lyric_cors,
                 web_remote_port=web_remote_port,
                 web_remote_url=web_remote_url,
             ),

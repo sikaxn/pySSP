@@ -595,6 +595,7 @@ class AppSettings:
     utility_sound_buttons_follow_playback_controls: bool = True
     candidate_error_action: str = "stop_playback"
     web_remote_enabled: bool = False
+    web_remote_allow_lyric_cors: bool = False
     web_remote_port: int = 5050
     web_remote_ws_port: int = 5051
     companion_satellite_host: str = "127.0.0.1"
@@ -998,6 +999,7 @@ def save_settings(settings: AppSettings) -> None:
         "utility_sound_buttons_follow_playback_controls": "1" if settings.utility_sound_buttons_follow_playback_controls else "0",
         "candidate_error_action": settings.candidate_error_action,
         "web_remote_enabled": "1" if settings.web_remote_enabled else "0",
+        "web_remote_allow_lyric_cors": "1" if settings.web_remote_allow_lyric_cors else "0",
         "web_remote_port": str(settings.web_remote_port),
         "web_remote_ws_port": str(settings.web_remote_ws_port),
         "companion_satellite_host": settings.companion_satellite_host,
@@ -1796,6 +1798,7 @@ def _from_parser(parser: configparser.ConfigParser) -> AppSettings:
         utility_sound_buttons_follow_playback_controls=utility_sound_buttons_follow_playback_controls,
         candidate_error_action=candidate_error_action,
         web_remote_enabled=_get_bool(section, "web_remote_enabled", False),
+        web_remote_allow_lyric_cors=_get_bool(section, "web_remote_allow_lyric_cors", False),
         web_remote_port=web_remote_port,
         web_remote_ws_port=web_remote_ws_port,
         companion_satellite_host=companion_satellite_host,

@@ -44,11 +44,20 @@ class QuietRequestHandler(WSGIRequestHandler):
 
 
 class WebRemoteServer:
-    def __init__(self, dispatch: DispatchFn, host: str = "0.0.0.0", port: int = 5050, ws_port: int | None = None) -> None:
+    def __init__(
+        self,
+        dispatch: DispatchFn,
+        host: str = "0.0.0.0",
+        port: int = 5050,
+        ws_port: int | None = None,
+        *,
+        allow_lyric_cors: bool = False,
+    ) -> None:
         self._dispatch = dispatch
         self.host = host
         self.port = int(port)
         self.ws_port = int(ws_port) if ws_port is not None else (int(port) + 1)
+        self.allow_lyric_cors = allow_lyric_cors
         self._app = Flask("pyssp_web_remote")
         self._lyric_assets_root = Path(__file__).resolve().parent / "assets" / "lyric_stage"
         self._web_remote_assets_root = Path(__file__).resolve().parent / "assets" / "web_remote"
@@ -502,7 +511,7 @@ class WebRemoteServer:
         def allow_external_stage_reads(response):
             # OpenLP-hosted stage views can select pySSP as a lyric source.
             # Only these read-only endpoints need cross-origin access.
-            if request.method == "GET" and request.path in {
+            if self.allow_lyric_cors and request.method == "GET" and request.path in {
                 "/api/health",
                 "/api/v2/controller/live-items",
                 "/stage/api/v2/controller/live-items",

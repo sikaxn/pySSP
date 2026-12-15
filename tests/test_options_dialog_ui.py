@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QIcon
-from PyQt5.QtWidgets import QApplication, QScrollArea
+from PyQt5.QtWidgets import QApplication, QLabel, QScrollArea
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -208,6 +208,7 @@ def _build_dialog(**overrides):
         ),
         candidate_error_action=defaults["candidate_error_action"],
         web_remote_enabled=defaults["web_remote_enabled"],
+        web_remote_allow_lyric_cors=defaults["web_remote_allow_lyric_cors"],
         web_remote_port=defaults["web_remote_port"],
         web_remote_url=overrides.get("web_remote_url", "http://127.0.0.1:5050/"),
         companion_satellite_host=str(
@@ -494,6 +495,25 @@ def test_web_remote_url_label_tracks_port_changes(qapp):
     assert dialog.web_remote_companion_default_value.text() == ""
     dialog.web_remote_enabled_checkbox.setChecked(True)
     assert dialog.web_remote_enabled_checkbox.isChecked() is True
+
+
+def test_web_remote_lyric_cors_checkbox_loads_setting_and_restores_default(qapp):
+    default_dialog = _build_dialog(initial_page="Web Remote")
+    assert default_dialog.web_remote_allow_lyric_cors_checkbox.isChecked() is False
+
+    dialog = _build_dialog(initial_page="Web Remote", web_remote_allow_lyric_cors=True)
+    assert dialog.web_remote_allow_lyric_cors_checkbox.isChecked() is True
+    dialog._restore_defaults_current_page()
+    assert dialog.web_remote_allow_lyric_cors_checkbox.isChecked() is False
+
+
+def test_web_remote_lyric_cors_links_to_openlp_setup(qapp):
+    dialog = _build_dialog(initial_page="Web Remote")
+    page = dialog.web_remote_allow_lyric_cors_checkbox.parentWidget()
+    guide_url = "https://github.com/sikaxn/openLPCustomStageView/blob/main/README-controlled.md"
+    links = [label for label in page.findChildren(QLabel) if f'href="{guide_url}"' in label.text()]
+    assert len(links) == 1
+    assert links[0].openExternalLinks()
 
 
 def test_hotkey_conflict_disables_ok_button(qapp):

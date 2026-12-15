@@ -313,6 +313,8 @@ The screenshot above includes the Timecode timeline mode options (`Cue Set Point
 
 - `Enable Web Remote (Flask API)`
   - Starts/stops local HTTP server and WebSocket API server.
+- `Allow cross-origin lyric requests (CORS)`
+  - Enable this when an OpenLP-hosted stage view uses pySSP as its lyric source. It allows the stage view to read the lyric API over HTTP. It defaults to off and takes effect when you save Options. [OpenLP controlled stage view setup](https://github.com/sikaxn/openLPCustomStageView/blob/main/README-controlled.md)
 - `Port`
   - HTTP/Web Remote port (`1..65534`).
 - `WS Port (auto)`

@@ -8,6 +8,7 @@ class WebRemotePageMixin:
     def _build_web_remote_page(
         self,
         web_remote_enabled: bool,
+        web_remote_allow_lyric_cors: bool,
         web_remote_port: int,
         web_remote_url: str,
     ) -> QWidget:
@@ -17,6 +18,19 @@ class WebRemotePageMixin:
         self.web_remote_enabled_checkbox = QCheckBox("Enable Web Remote (Flask API)")
         self.web_remote_enabled_checkbox.setChecked(web_remote_enabled)
         form.addRow("Web Remote:", self.web_remote_enabled_checkbox)
+        self.web_remote_allow_lyric_cors_checkbox = QCheckBox("Allow cross-origin lyric requests (CORS)")
+        self.web_remote_allow_lyric_cors_checkbox.setChecked(web_remote_allow_lyric_cors)
+        form.addRow(self.web_remote_allow_lyric_cors_checkbox)
+        lyric_cors_help = QLabel(
+            tr("Use this when an OpenLP-hosted stage view reads lyrics from pySSP.")
+            + ' <a href="https://github.com/sikaxn/openLPCustomStageView/blob/main/README-controlled.md">'
+            + tr("OpenLP controlled stage view setup")
+            + "</a>"
+        )
+        lyric_cors_help.setOpenExternalLinks(True)
+        lyric_cors_help.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        lyric_cors_help.setWordWrap(True)
+        form.addRow(lyric_cors_help)
         self.web_remote_port_spin = QSpinBox()
         self.web_remote_port_spin.setRange(1, 65534)
         self.web_remote_port_spin.setValue(max(1, min(65534, int(web_remote_port))))

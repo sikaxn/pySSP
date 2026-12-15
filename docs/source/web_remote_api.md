@@ -13,6 +13,7 @@ The Web Remote service is controlled from **Options -> Web Remote**:
 - Enable/disable Web Remote
 - Set listening port
 - View the LAN URL to open in browser
+- Allow cross-origin lyric requests when an OpenLP-hosted stage view uses pySSP as a lyric source. This setting defaults to off. [OpenLP controlled stage view setup](https://github.com/sikaxn/openLPCustomStageView/blob/main/README-controlled.md)
 
 The Web Remote browser page now supports selecting transport mode:
 - `HTTP` (existing REST calls)

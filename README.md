@@ -137,7 +137,9 @@ Auto-test implementation notes and roadmap:
 Windows:
 
 ```bat
+spleeter-cli\build_pyinstaller.bat
 build_pyinstaller.bat
+build_nsis_installer.bat
 ```
 
 macOS:
@@ -146,14 +148,13 @@ macOS:
 ./build_pyinstaller_mac.sh
 ```
 
-These scripts:
-- Ensures a Python 3.12 `pipenv` environment
-- Installs dependencies
-- Builds the application with PyInstaller
-- Generates helper launchers for cleanstart/debug
+The app build scripts ensure a Python 3.12 `pipenv` environment, install dependencies,
+build pySSP with PyInstaller, and generate the cleanstart/debug launchers. The
+Windows Spleeter CLI uses a separate Python 3.11 environment; see
+[`spleeter-cli/README.md`](spleeter-cli/README.md) for setup.
 
 Build outputs:
-- Windows: `dist\pySSP\pySSP.exe`, `dist\pySSP\pySSP_cleanstart.bat`, `dist\pySSP\pySSP_debug.bat`
+- Windows: `dist\pySSP-<version>\pySSP.exe`, `dist\pySSP-<version>\tools\spleeter-cli\spleeter-cli.exe`, and `dist\pySSP-<version>-setup.exe`
 - macOS: `dist/pySSP.app`, `dist/pySSP_cleanstart.app`, `dist/pySSP_debug.app`
 
 ## FFmpeg / LGPL Compliance

@@ -14,6 +14,8 @@ set "SOURCE_ABOUT_MD=%ROOT_DIR%pyssp\assets\about\about.md"
 set "SOURCE_LOGO_PNG=%ROOT_DIR%pyssp\assets\logo2.png"
 set "REQUIRED_ABOUT_MD=%DIST_DIR%\_internal\pyssp\assets\about\about.md"
 set "REQUIRED_LOGO=%DIST_DIR%\_internal\pyssp\assets\logo2.png"
+set "REQUIRED_SPLEETER_EXE=%DIST_DIR%\tools\spleeter-cli\spleeter-cli.exe"
+set "REQUIRED_SPLEETER_MODEL=%DIST_DIR%\tools\spleeter-cli\_internal\models\2stems\model.index"
 set "OUTPUT_DIR=%ROOT_DIR%dist"
 set "INSTALLER_NAME=%APP_BASENAME%-setup.exe"
 
@@ -44,6 +46,18 @@ if not exist "%REQUIRED_ABOUT_MD%" (
 if not exist "%REQUIRED_LOGO%" (
     echo [ERROR] Missing "%REQUIRED_LOGO%".
     echo [INFO] About logo was not found in dist payload. Re-run build_pyinstaller.bat.
+    popd
+    exit /b 1
+)
+if not exist "%REQUIRED_SPLEETER_EXE%" (
+    echo [ERROR] Missing "%REQUIRED_SPLEETER_EXE%".
+    echo [INFO] Build spleeter-cli, then re-run build_pyinstaller.bat.
+    popd
+    exit /b 1
+)
+if not exist "%REQUIRED_SPLEETER_MODEL%" (
+    echo [ERROR] Missing "%REQUIRED_SPLEETER_MODEL%".
+    echo [INFO] Rebuild spleeter-cli, then re-run build_pyinstaller.bat.
     popd
     exit /b 1
 )
@@ -226,7 +240,7 @@ if errorlevel 1 (
 
 echo [INFO] Building installer with:
 echo        "%MAKENSIS%"
-"%MAKENSIS%" "%NSI_FILE%"
+"%MAKENSIS%" /V2 "%NSI_FILE%"
 set "NSIS_EXIT=%ERRORLEVEL%"
 
 del /q "%NSI_FILE%" >nul 2>&1

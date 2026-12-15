@@ -13,7 +13,7 @@ set "APP_DIST_DIR=%ROOT_DIR%dist\pySSP"
 set "APP_VERSIONED_DIR=%ROOT_DIR%dist\%APP_BASENAME%"
 set "SPLEETER_CLI_DIR=%ROOT_DIR%dist\spleeter-cli"
 set "SPLEETER_CLI_EXE=%SPLEETER_CLI_DIR%\spleeter-cli.exe"
-set "SPLEETER_CLI_STASH=%ROOT_DIR%.build_meta\spleeter-cli-stash"
+set "SPLEETER_MODEL_INDEX=%SPLEETER_CLI_DIR%\_internal\models\2stems\model.index"
 set "PIPENV_IGNORE_VIRTUALENVS=1"
 set "PIPENV_VENV_IN_PROJECT=1"
 pushd "%ROOT_DIR%"
@@ -71,20 +71,41 @@ if exist "%VERSION_FILE%" (
     )
 )
 set "APP_BASENAME=pySSP-%APP_VERSION%"
+set "APP_VERSIONED_DIR=%ROOT_DIR%dist\%APP_BASENAME%"
 echo [INFO] Build version: %APP_VERSION%
 if defined APP_BUILD_ID echo [INFO] Build id: %APP_BUILD_ID%
 
-echo [INFO] Cleaning previous PyInstaller output...
-if exist build rmdir /s /q build
-if exist "%SPLEETER_CLI_STASH%" rmdir /s /q "%SPLEETER_CLI_STASH%"
-if exist "%SPLEETER_CLI_DIR%" (
-    echo [INFO] Preserving prebuilt spleeter-cli payload...
-    move "%SPLEETER_CLI_DIR%" "%SPLEETER_CLI_STASH%" >nul
+if not exist "%SPLEETER_CLI_EXE%" (
+    echo [ERROR] Prebuilt spleeter-cli not found at:
+    echo [ERROR]   %SPLEETER_CLI_EXE%
+    echo [INFO] Build it first with spleeter-cli\build_pyinstaller.bat
+    popd
+    exit /b 1
 )
-if exist dist rmdir /s /q dist
-if exist "%SPLEETER_CLI_STASH%" (
-    if not exist "%ROOT_DIR%dist" mkdir "%ROOT_DIR%dist"
-    move "%SPLEETER_CLI_STASH%" "%SPLEETER_CLI_DIR%" >nul
+if not exist "%SPLEETER_MODEL_INDEX%" (
+    echo [ERROR] Prebuilt spleeter-cli model not found at:
+    echo [ERROR]   %SPLEETER_MODEL_INDEX%
+    echo [INFO] Rebuild it with spleeter-cli\build_pyinstaller.bat
+    popd
+    exit /b 1
+)
+
+echo [INFO] Cleaning previous pySSP PyInstaller output...
+if exist "%ROOT_DIR%build\pySSP" (
+    rmdir /s /q "%ROOT_DIR%build\pySSP"
+    if errorlevel 1 (
+        echo [ERROR] Failed to remove previous pySSP build work directory.
+        popd
+        exit /b 1
+    )
+)
+if exist "%APP_DIST_DIR%" (
+    rmdir /s /q "%APP_DIST_DIR%"
+    if errorlevel 1 (
+        echo [ERROR] Failed to remove previous pySSP dist directory.
+        popd
+        exit /b 1
+    )
 )
 
 echo [INFO] Building documentation HTML...
@@ -153,22 +174,33 @@ if errorlevel 1 (
     exit /b 1
 )
 
-if exist "%SPLEETER_CLI_EXE%" (
-    echo [INFO] Bundling prebuilt spleeter-cli payload...
-    if not exist "%ROOT_DIR%dist\pySSP\tools" mkdir "%ROOT_DIR%dist\pySSP\tools"
-    xcopy "%SPLEETER_CLI_DIR%" "%ROOT_DIR%dist\pySSP\tools\spleeter-cli\" /E /I /Y >nul
+echo [INFO] Bundling prebuilt spleeter-cli payload...
+if not exist "%APP_DIST_DIR%\tools" mkdir "%APP_DIST_DIR%\tools"
+xcopy "%SPLEETER_CLI_DIR%" "%APP_DIST_DIR%\tools\spleeter-cli\" /E /I /Y >nul
+if errorlevel 1 (
+    echo [ERROR] Failed to copy spleeter-cli payload into app bundle.
+    popd
+    exit /b 1
+)
+if not exist "%APP_DIST_DIR%\tools\spleeter-cli\spleeter-cli.exe" (
+    echo [ERROR] spleeter-cli executable is missing from the app bundle.
+    popd
+    exit /b 1
+)
+if not exist "%APP_DIST_DIR%\tools\spleeter-cli\_internal\models\2stems\model.index" (
+    echo [ERROR] spleeter-cli model is missing from the app bundle.
+    popd
+    exit /b 1
+)
+
+if exist "%APP_VERSIONED_DIR%" (
+    rmdir /s /q "%APP_VERSIONED_DIR%"
     if errorlevel 1 (
-        echo [ERROR] Failed to copy spleeter-cli payload into app bundle.
+        echo [ERROR] Failed to remove previous versioned pySSP directory.
         popd
         exit /b 1
     )
-) else (
-    echo [WARN] Prebuilt spleeter-cli not found at:
-    echo [WARN]   %SPLEETER_CLI_EXE%
-    echo [WARN] Build it first with spleeter-cli\build_pyinstaller.bat
 )
-
-if exist "%APP_VERSIONED_DIR%" rmdir /s /q "%APP_VERSIONED_DIR%"
 call :rename_dist_with_retry "%APP_DIST_DIR%" "%APP_BASENAME%" 5 2
 if errorlevel 1 (
     popd
